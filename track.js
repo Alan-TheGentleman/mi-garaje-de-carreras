@@ -15,6 +15,85 @@ function place(car, progress) {
   car.rotation.y = Math.atan2(point.x / radiusX ** 2, point.y / radiusZ ** 2);
 }
 
+export function makeDrift() {
+  const group = new THREE.Group();
+  const cloud = new THREE.IcosahedronGeometry(1, 1);
+  const lanes = Array.from({ length: 4 }, () => {
+    const trail = Array.from({ length: 5 }, () => {
+      const material = new THREE.MeshBasicMaterial({
+        color: 0xe3e6e9, transparent: true, depthWrite: false,
+      });
+      const tires = [new THREE.Mesh(cloud, material), new THREE.Mesh(cloud, material)];
+      group.add(...tires);
+      return { tires, material, age: 1 };
+    });
+    return { position: new THREE.Vector3(), trail };
+  });
+
+  function reset() {
+    for (const lane of lanes) {
+      lane.progress = null;
+      lane.slide = 0;
+      lane.next = 0;
+      lane.spacing = 0;
+      for (const pair of lane.trail) {
+        pair.age = 1;
+        for (const puff of pair.tires) puff.visible = false;
+      }
+    }
+  }
+  reset();
+
+  // Called after place: remember only the road pose, never the offset pose.
+  function update(car, index, progress) {
+    const lane = lanes[index];
+    const yaw = car.rotation.y;
+    const scale = car.scale.x;
+    const distance = lane.progress === null ? 0 : car.position.distanceTo(lane.position);
+    if (distance > 0 && progress > lane.progress) {
+      const delta = yaw - lane.yaw;
+      const curvature = Math.atan2(Math.sin(delta), Math.cos(delta)) / distance;
+      // Even the long sides of the flat oval curve more than the broad switchbacks.
+      const strength = car.rotation.z === 0
+        ? (Math.abs(curvature) - 0.12) * 1.2
+        : (Math.abs(curvature) - 0.015) * 3.8;
+      lane.slide = Math.sign(curvature) * THREE.MathUtils.clamp(strength, 0, 0.21);
+    }
+    lane.yaw = yaw;
+    lane.position.copy(car.position);
+    lane.progress = progress;
+
+    // Hold the front axle on its line while swinging the rear outward.
+    const pivot = 1.23 * scale * Math.cos(car.rotation.z);
+    car.rotation.y += lane.slide;
+    car.position.x += pivot * (Math.cos(yaw) - Math.cos(car.rotation.y));
+    car.position.z += pivot * (Math.sin(car.rotation.y) - Math.sin(yaw));
+
+    // Age by travel in car units. Each pair stays at its own road elevation.
+    const travel = distance / scale;
+    for (const pair of lane.trail) pair.age += travel / 4;
+    lane.spacing -= travel;
+    if (Math.abs(lane.slide) > 0.06 && lane.spacing <= 0) {
+      const pair = lane.trail[lane.next];
+      lane.next = (lane.next + 1) % lane.trail.length;
+      lane.spacing = 0.8;
+      pair.age = 0;
+      for (const [i, puff] of pair.tires.entries()) {
+        puff.position.set(-1.85, 0.22, i ? 0.85 : -0.85)
+          .multiplyScalar(scale).applyQuaternion(car.quaternion).add(car.position);
+      }
+    }
+    for (const pair of lane.trail) {
+      pair.material.opacity = 0.58 * Math.max(0, 1 - pair.age);
+      for (const puff of pair.tires) {
+        puff.visible = pair.age < 1;
+        if (puff.visible) puff.scale.setScalar(scale * (0.25 + 0.32 * pair.age));
+      }
+    }
+  }
+  return { group, update, reset };
+}
+
 function road() {
   const positions = [];
   const colors = [];

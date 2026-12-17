@@ -1,9 +1,9 @@
 import * as THREE from './three.module.js';
 import { makeCar } from './cars.js';
-import { makeTrack } from './track.js';
-import { makeDownhill } from './downhill.js';
+import { makeTrack, makeDrift } from './track.js?v=2';
+import { makeDownhill } from './downhill.js?v=2';
 import { Garage } from './play.mjs';
-import * as sounds from './sounds.js';
+import * as sounds from './sounds.js?v=2';
 
 const game = new Garage();
 const byId = id => document.getElementById(id);
@@ -24,9 +24,20 @@ function silence() {
   window.speechSynthesis?.cancel();
 }
 
+const sound = byId('sound');
+function activateSound(event) {
+  if (event.isTrusted && !muted && !sound.contains(event.target)) sounds.activate();
+}
+// Safari accepts touchend; click also covers keyboard and mouse controls.
+document.addEventListener('touchend', activateSound, true);
+document.addEventListener('click', activateSound, true);
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) silence();
-  else if (!muted && game.screen === 'race') sounds.race(game, false);
+  else if (!muted) {
+    sounds.resume();
+    if (game.screen === 'race') sounds.race(game, false);
+  }
 });
 
 function say(text) {
@@ -38,13 +49,13 @@ function say(text) {
   speechSynthesis.speak(speech);
 }
 
-const sound = byId('sound');
-sound.onclick = () => {
+sound.onclick = event => {
   muted = !muted;
   sound.setAttribute('aria-pressed', muted);
   sound.setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar');
   if (muted) silence();
   else {
+    if (event.isTrusted) sounds.activate();
     if (game.screen === 'race') sounds.race(game, false);
     say('¡Hola!');
   }
@@ -71,12 +82,16 @@ function buildWorld() {
   const toys = game.colors.map((hex, i) => makeCar(i, hex));
   scene.add(...toys);
   const tracks = [];
+  const drift = makeDrift();
+  scene.add(drift.group);
   const chase = new THREE.PerspectiveCamera();
 
   return (index, width, height, thumbnail, racing) => {
     if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false);
     const aspect = width / height;
     const downhill = racing && game.competition;
+    drift.group.visible = racing && game.screen === 'race' && !reduced.matches;
+    if (!drift.group.visible || (downhill ? Math.max(...game.distances) : game.progress) === 0) drift.reset();
     toys.forEach((toy, i) => { toy.visible = Boolean(downhill) || index === i; });
     const car = toys[index];
     // Every edit regenerates the thumbnail using the same toy that races.
@@ -92,7 +107,10 @@ function buildWorld() {
     const track = tracks[game.course];
     tracks.forEach(course => { course.group.visible = racing && course === track; });
     if (downhill) {
-      toys.forEach((toy, i) => track.place(toy, i, game.distances[i]));
+      toys.forEach((toy, i) => {
+        track.place(toy, i, game.distances[i]);
+        if (drift.group.visible) drift.update(toy, i, game.distances[i]);
+      });
       track.frame(chase, aspect, Math.max(...game.distances));
       renderer.render(scene, chase);
       return;
@@ -107,6 +125,7 @@ function buildWorld() {
       wide.updateProjectionMatrix();
       car.scale.setScalar(0.54);
       track.place(car, game.progress);
+      if (drift.group.visible) drift.update(car, index, game.progress);
       renderer.render(scene, wide);
     } else {
       car.scale.setScalar(1);
@@ -349,7 +368,7 @@ function drive(now) {
 }
 
 byId('start').onclick = () => {
-  sounds.stop();
+  sounds.stopEffects();
   game.chooseTrack();
   byId('laps').textContent = 'Elegí una pista';
   showScreen();
@@ -372,7 +391,8 @@ courses.forEach((button, i) => { button.onclick = () => startRace(i); });
 byId('again').onclick = () => startRace(game.course);
 byId('back').onclick = () => {
   cancelAnimationFrame(frame);
-  silence();
+  sounds.stopEffects();
+  window.speechSynthesis?.cancel();
   game.back();
   showScreen();
 };

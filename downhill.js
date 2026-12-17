@@ -106,17 +106,61 @@ function ribbon({ point, total, run }, snow) {
   return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
 }
 
+// Bake wind streaks and soft contact shadows into the slope once. This keeps
+// the shadows flush with the snow without shadow maps or extra draw calls.
+function snowSurface(hill, contacts) {
+  const size = 512;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      const drift = row + 4 * Math.sin(col * 0.07 + row * 0.04);
+      const light = 0.5 + 0.3 * Math.sin(drift * 0.35) + 0.2 * Math.sin(drift * 1.2 + col * 0.19);
+      const i = (row * size + col) * 4;
+      pixels[i] = 146 + 80 * light;
+      pixels[i + 1] = 200 + 50 * light;
+      pixels[i + 2] = 255;
+      pixels[i + 3] = 255;
+    }
+  }
+
+  const { width, height } = hill.geometry.parameters;
+  for (const [x, y, z, radius] of contacts) {
+    const center = hill.worldToLocal(new THREE.Vector3(x, y, z));
+    const u = (center.x / width + 0.5) * size - 0.5;
+    const v = (center.y / height + 0.5) * size - 0.5;
+    const rx = radius * size / width;
+    const ry = radius * size / height;
+    for (let row = Math.ceil(v - ry); row <= v + ry; row++) {
+      for (let col = Math.ceil(u - rx); col <= u + rx; col++) {
+        const distance = ((col - u) / rx) ** 2 + ((row - v) / ry) ** 2;
+        if (distance >= 1) continue;
+        const shade = 0.8 * (1 - distance) ** 2;
+        const i = (row * size + col) * 4;
+        pixels[i] *= 1 - shade;
+        pixels[i + 1] *= 1 - shade * 0.85;
+        pixels[i + 2] *= 1 - shade * 0.5;
+      }
+    }
+  }
+  const map = new THREE.DataTexture(pixels, size, size);
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return new THREE.MeshBasicMaterial({ map });
+}
+
 function landscape(group, { point, total, run }, snow) {
   const posts = [];
   const cones = [];
   const stones = [];
   const blocks = [];
   const accent = snow ? 0x007ed1 : 0xff6042;
-  const turf = snow ? 0xd4f3ff : 0x88d768;
+  const contacts = [];
   const depth = point(total).z;
   const slope = point(0).y / depth;
   const ground = z => (depth - z) * slope - (snow ? 24 : 16);
-  const hill = new THREE.Mesh(new THREE.PlaneGeometry(360, 420), new THREE.MeshLambertMaterial({ color: turf }));
+  const hill = new THREE.Mesh(new THREE.PlaneGeometry(360, 420), null);
   hill.rotation.x = Math.atan(slope) - Math.PI / 2;
   hill.position.set(0, ground(depth / 2), depth / 2);
   group.add(hill);
@@ -125,6 +169,7 @@ function landscape(group, { point, total, run }, snow) {
     for (const sign of [-1, 1]) {
       const { x, y, z } = point(s, sign * 5.6);
       const h = y - ground(z);
+      if (snow) contacts.push([x, ground(z), z, 3.6]);
       posts.push([x, y - 0.7 - h / 2, z, 0.76, h, 0.76, cream]);
       posts.push([x, y - 2, z, 1.1, 2, 1.1, accent]);
     }
@@ -148,6 +193,7 @@ function landscape(group, { point, total, run }, snow) {
 
   function tree(x, z, h) {
     const y = ground(z);
+    if (snow) contacts.push([x, y, z, h * 0.8]);
     posts.push([x, y, z, 0.55, h, 0.55, 0x995435]);
     cones.push([x, y + h * 0.56, z, h * 0.34, h * 0.75, h * 0.34, snow ? 0x147e89 : 0x20985a]);
     cones.push([x, y + h * 0.84, z, h * 0.26, h * 0.65, h * 0.26, snow ? 0xfaffff : 0x48cb64]);
@@ -162,6 +208,7 @@ function landscape(group, { point, total, run }, snow) {
     for (const sign of [-1, 1]) {
       const { x, z } = point(s, sign * (11.5 + s % 5));
       tree(x, z, 5 + (s / 3 + sign) % 5);
+      if (snow) contacts.push([x + 3, ground(z), z, 5]);
       stones.push([x + 3, ground(z), z, 2.4, 2.5, 2, snow ? 0x98badd : 0x57b961]);
     }
   }
@@ -171,11 +218,13 @@ function landscape(group, { point, total, run }, snow) {
       const z = i * 28;
       const y = ground(z);
       const height = 28 + 9 * Math.sin(i * 5);
+      if (snow) contacts.push([x, y, z, 26]);
       cones.push([x, y, z, 21, height * 2, 21, snow ? 0x7197c7 : 0x2cab85]);
       cones.push([x, y + height * 0.82, z, 7.8, height * 0.37, 7.8, snow ? 0xffffff : 0xb8ed60]);
     }
   }
 
+  hill.material = snow ? snowSurface(hill, contacts) : new THREE.MeshLambertMaterial({ color: 0x88d768 });
   const material = new THREE.MeshLambertMaterial({ flatShading: true });
   function batch(geometry, pieces) {
     const mesh = new THREE.InstancedMesh(geometry, material, pieces.length);
