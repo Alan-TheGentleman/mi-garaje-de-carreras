@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mi garaje de carreras</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./game.js"></script>
+</head>
+<body>
+  <svg class="world" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <g id="cloud" fill="#fff">
+        <rect width="180" height="42" rx="21"/>
+        <circle cx="52" cy="1" r="32"/><circle cx="100" cy="-7" r="47"/><circle cx="145" cy="9" r="27"/>
+      </g>
+      <g id="tree">
+        <path stroke="#aa724a" stroke-width="12" stroke-linecap="round" d="M0 0v-70"/>
+        <ellipse cy="-64" rx="34" ry="49" fill="#37ae83"/><ellipse cx="-8" cy="-74" rx="25" ry="35" fill="#70d58a"/>
+      </g>
+      <g id="flower" fill="white">
+        <circle cx="-6" r="5"/><circle cx="6" r="5"/><circle cy="-6" r="5"/><circle cy="6" r="5"/><circle r="4" fill="#ffb632"/>
+      </g>
+    </defs>
+    <g opacity=".88">
+      <use href="#cloud" transform="translate(128 177) scale(.86)"/><use href="#cloud" x="892" y="191"/>
+      <use href="#cloud" transform="translate(705 264) scale(.42)"/><use href="#cloud" transform="translate(390 246) scale(.48)"/>
+    </g>
+    <path fill="#72ceaf" d="M0 343Q157 210 404 401T822 367Q1027 215 1200 316V800H0Z"/>
+    <path fill="#a7e483" d="M0 372Q198 318 506 452T1200 360V800H0Z"/>
+    <use href="#tree" x="920" y="437"/><use href="#tree" transform="translate(978 432) scale(.7)"/>
+    <use href="#tree" transform="translate(268 425) scale(.85)"/>
+    <path fill="#82d987" d="M0 481Q213 415 546 488T1200 438V800H0Z"/>
+    <path fill="#97e489" d="M0 612Q540 472 1200 604V800H0Z"/>
+    <g stroke="#6ecd79" fill="none" stroke-width="8" stroke-linecap="round">
+      <path d="M180 680l-8-10m23 9 6-14M962 695l-9-13m26 13 6-9M312 557l-6-9m18 9 6-11M853 597l-6-9m18 9 6-11"/>
+    </g>
+    <use href="#flower" x="305" y="716"/><use href="#flower" x="342" y="730"/><use href="#flower" x="882" y="666"/>
+    <use href="#flower" x="231" y="508"/><use href="#flower" x="1005" y="562"/>
+  </svg>
+  <main>
+    <header>
+      <button id="back" hidden aria-label="Volver al garaje">
+        <svg viewBox="0 0 40 40"><path d="M18 8 6 20l12 12M7 20h27"/></svg>
+      </button>
+      <h1>Mi garaje de <span>carreras</span></h1>
+      <strong id="laps" hidden aria-live="polite"></strong>
+      <button id="sound" aria-label="Silenciar" aria-pressed="false">
+        <svg viewBox="0 0 40 40"><path fill="currentColor" d="M5 15h6l9-8v26l-9-8H5Z"/><path class="waves" d="M26 14q5 6 0 12m5-18q10 12 0 24"/><path class="cross" d="m26 15 10 10m0-10L26 25"/></svg>
+      </button>
+    </header>
+    <div id="stage" role="img" aria-label="Auto de juguete"></div>
+    <section id="garage" aria-label="Garaje">
+      <div id="cars" role="group" aria-label="Elegí un auto"></div>
+      <div id="paints" role="group" aria-label="Pintá tu auto"></div>
+      <div class="turns">
+        <button id="left" aria-label="Girar a la izquierda">‹</button>
+        <button id="right" aria-label="Girar a la derecha">›</button>
+      </div>
+      <div id="actions">
+        <button id="wheels" aria-label="Cambiar ruedas">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" fill="#25324d"/>
+            <circle cx="32" cy="32" r="20" fill="#4982b6" stroke="#bfeeff" stroke-width="4"/>
+            <path d="M32 13v38M13 32h38M19 19l26 26M19 45l26-26" stroke="white" stroke-width="5"/>
+            <circle cx="32" cy="32" r="8" fill="#ffb820"/>
+          </svg>
+        </button>
+        <button class="go" id="start">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path stroke="#243655" stroke-width="5" stroke-linecap="round" d="M7 44 14 5"/>
+            <g transform="translate(14 5) skewX(-10)"><rect width="32" height="24" rx="2" fill="white"/><path fill="#243655" d="M0 0h8v8H0zm16 0h8v8h-8zM8 8h8v8H8zm16 0h8v8h-8zM0 16h8v8H0zm16 0h8v8h-8z"/></g>
+          </svg>¡A correr!
+        </button>
+        <button id="wing" aria-label="Cambiar alerón">
+          <svg viewBox="0 0 80 64" aria-hidden="true">
+            <g class="spoiler">
+              <path d="M16 20h10l6 29H22zm38 0h10l-6 29H48z" fill="#25324d"/>
+              <path d="M4 5l72 5v15L4 20zM8 43h64l6 14H2z" fill="#f54646"/>
+              <path d="M5 4v20m70-16v20" stroke="#a22140" stroke-width="7" stroke-linecap="round"/>
+            </g>
+            <path class="fin" d="M16 50Q27 29 10 5Q48 12 65 50" fill="#27bfd6" stroke="#14709d" stroke-width="5" stroke-linejoin="round"/>
+            <path class="fin" d="M3 52q9-9 18 0t18 0t18 0t18 0" stroke="#348cee" stroke-width="7" fill="none"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+    <section id="tracks" hidden aria-label="Elegí una pista">
+      <button id="sunny">
+        <svg viewBox="0 0 240 190" aria-hidden="true">
+          <rect width="240" height="190" fill="#76daff"/>
+          <circle cx="184" cy="45" r="32" fill="#ffde47" stroke="#fff4a8" stroke-width="6"/>
+          <path fill="#19ae89" d="M0 113 74 19l71 78 22-18 73 47v64H0Z"/>
+          <path fill="#91de63" d="M0 113Q52 70 123 99T240 94v96H0Z"/>
+          <path id="bends" d="M78 77C180 95 27 99 72 119S250 119 134 196" fill="none" stroke="#52617a" stroke-width="24"/>
+          <use href="#tree" transform="translate(34 164) scale(.43)"/>
+          <use href="#tree" transform="translate(205 124) scale(.35)"/>
+        </svg>Montaña
+      </button>
+      <button id="snow">
+        <svg viewBox="0 0 240 190" aria-hidden="true">
+          <rect width="240" height="190" fill="#729ff5"/>
+          <path fill="#5465a8" d="M0 126 78 10l63 68 42-49 57 84v77H0Z"/>
+          <path fill="white" d="M40 66 78 10l48 52-31-12-10 15-12-17ZM148 70l35-41 30 44-27-13-10 12-9-10Z"/>
+          <path fill="#def7ff" d="M0 98Q80 125 146 99T240 106v84H0Z"/>
+          <use href="#bends" transform="translate(240 14) scale(-1 .94)"/>
+          <path d="M19 25h26M26 14l13 22m0-22L26 36M198 143h28m-21-12 14 24m0-24-14 24" stroke="white" stroke-width="6" stroke-linecap="round"/>
+        </svg>Nieve
+      </button>
+      <button id="oval">
+        <svg viewBox="0 0 240 190" aria-hidden="true">
+          <rect width="240" height="190" fill="#8ae5ae"/>
+          <ellipse cx="120" cy="95" rx="92" ry="61" stroke="#475673" stroke-width="36" fill="none"/>
+          <ellipse cx="120" cy="95" rx="92" ry="61" stroke="white" stroke-width="4" stroke-dasharray="12 9" fill="none"/>
+          <path stroke="white" stroke-width="20" d="M120 138v36"/>
+          <path stroke="#243655" stroke-width="10" stroke-dasharray="9" d="M115 138v36m10-27v27"/>
+        </svg>3 vueltas
+      </button>
+    </section>
+    <section id="finish" hidden>
+      <div class="stars" aria-hidden="true">★ ★ ★</div>
+      <img id="winner" hidden alt="">
+      <h2 aria-live="polite">¡Muy bien!</h2>
+      <button class="go" id="again">↻ Otra vez</button>
+    </section>
+  </main>
+</body>
+</html>
